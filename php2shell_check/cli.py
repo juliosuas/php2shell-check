@@ -1,4 +1,4 @@
-import argparse, json, sys
+import argparse, json, re, sys
 
 
 class _Parser(argparse.ArgumentParser):
@@ -44,8 +44,10 @@ def main(argv=None):
             p.error("--url requires --i-own-this-host. " + NOTE)
         xpbs, server, err = probe.http(a.url)
         php_vals = [x for x in xpbs if "php" in x.lower()]
-        if not php_vals and "php" in server.lower():
-            php_vals = [server]
+        if not php_vals:
+            # Server can be a full banner ("Apache/2.4.62 (Unix) PHP/8.4.10"): keep only the PHP token
+            # so the web server's own version is never read as PHP's.
+            php_vals = re.findall(r"PHP/\S+", server, re.I)
         if err:
             reps = [core.build_report(a.url, "http-headers", "", a.sapi, reason="Could not fetch: %s" % err)]
         elif not php_vals:

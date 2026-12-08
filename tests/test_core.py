@@ -92,6 +92,22 @@ def test_ubuntu_server_header_not_distro(monkeypatch, capsys):
     assert cli.main(["--url", "https://mine.test", "--i-own-this-host"]) == 2
     assert "VULNERABLE" in capsys.readouterr().out
 
+@pytest.mark.parametrize("server,version,status,rc", [
+    ("Apache/2.4.62 (Unix) OpenSSL/3.0.13 PHP/8.4.10", "8.4.10", "vulnerable", 2),
+    ("Apache/2.4.62 (Unix) PHP/8.4.27", "8.4.27", "fixed", 0),
+    ("Apache/2.4.38 (Debian) PHP/7.3.31-1~deb10u1 OpenSSL/1.1.1d", "7.3.31-1~deb10u1", "unknown", 1)])
+def test_server_header_reads_php_token_not_server_version(monkeypatch, capsys, server, version, status, rc):
+    monkeypatch.setattr(probe, "http", lambda u: ([], server, None))
+    assert cli.main(["--url", "https://mine.test", "--i-own-this-host", "--json"]) == rc
+    out = json.loads(capsys.readouterr().out)
+    assert out["version"] == version and out["status"] == status and out["raw_version"].startswith("PHP/")
+
+def test_server_header_php_without_version(monkeypatch, capsys):
+    monkeypatch.setattr(probe, "http", lambda u: ([], "Apache/2.4.62 (Unix) mod_php", None))
+    assert cli.main(["--url", "https://mine.test", "--i-own-this-host", "--json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["version"] is None and "not detected" in out["reason"]
+
 @pytest.mark.parametrize("suffix,exp", [("-1ubuntu2.20", True), ("-1+deb11u7", True), ("-1.el9_4", True),
     ("-r0", True), ("+sury", True), ("", False), ("RC1", False), ("-dev", False), ("debug", False)])
 def test_distro_regex_suffix_only(suffix, exp):
